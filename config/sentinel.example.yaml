@@ -1,0 +1,49 @@
+# QIU Sentinel — configuración de ejemplo (copiar a config/sentinel.yaml)
+# Las credenciales van en variables de entorno: ${VAR}
+
+store:
+  id: tienda-001
+  name: "Tienda de ejemplo"
+  currency: USD
+
+rules:
+  avg_item_value: 6.5          # valor promedio por artículo
+  high_value_multiplier: 3.0   # anaqueles de alto valor (dermocosmética, fórmulas, licores, electrónica)
+  loiter_seconds: 90
+  max_queue: 5
+  queue_seconds: 60
+
+savings:                       # supuestos editables para la proyección de ROI
+  monthly_sales: 150000
+  shrink_rate: 0.02
+  theft_share: 0.6
+  expected_reduction: 0.4
+  monthly_cost: 290
+  stores: 1
+
+alerts:
+  webhook_url: ${SENTINEL_WEBHOOK_URL}      # central de monitoreo / VMS / PSIM / n8n
+  webhook_token: ${SENTINEL_WEBHOOK_TOKEN}
+
+watchlist:
+  enabled: false               # módulo de reincidentes: apagado por defecto (ver guides/privacidad.md)
+
+cameras:
+  - id: cam-autopago
+    # Hikvision: /Streaming/Channels/102 (substream) · Dahua: /cam/realmonitor?channel=1&subtype=1
+    source: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.64:554/Streaming/Channels/102
+    fps: 10
+    zones:
+      - { name: "Escáner SCO-1", kind: sco_scan, lane: SCO-1, polygon: [[520,260],[700,260],[700,440],[520,440]] }
+      - { name: "Bolsas SCO-1",  kind: sco_bag,  lane: SCO-1, polygon: [[720,260],[900,260],[900,440],[720,440]] }
+      - { name: "Fila",          kind: queue,    polygon: [[0,380],[420,380],[420,720],[0,720]] }
+      - { name: "Asistente",     kind: staff,    polygon: [[1000,150],[1200,150],[1200,450],[1000,450]] }
+
+  - id: cam-pasillo
+    source: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.65:554/Streaming/Channels/102
+    fps: 6
+    zones:
+      - { name: "Anaqueles",      kind: shelf,      polygon: [[0,0],[1280,0],[1280,300],[0,300]] }
+      - { name: "Alto valor",     kind: high_value, polygon: [[860,0],[1280,0],[1280,300],[860,300]] }
+      - { name: "Hacia cajas",    kind: checkout,   polygon: [[0,300],[110,300],[110,720],[0,720]] }
+      - { name: "Salida",         kind: exit,       polygon: [[1170,420],[1280,420],[1280,720],[1170,720]] }

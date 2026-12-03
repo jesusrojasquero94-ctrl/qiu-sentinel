@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 470" width="1100" height="470" font-family="Montserrat, Segoe UI, Arial, sans-serif" role="img" aria-label="Arquitectura de QIU Sentinel">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8cbbe0"/></marker>
+  </defs>
+  <rect width="1100" height="470" rx="18" fill="#0b1a2b"/>
+  <text x="40" y="50" fill="#F2A31E" font-size="13" font-weight="700" letter-spacing="2">ARQUITECTURA · UN NODO POR TIENDA</text>
+
+  <!-- Tienda -->
+  <rect x="30" y="75" width="700" height="365" rx="14" fill="none" stroke="#21405f" stroke-dasharray="6 6"/>
+  <text x="50" y="102" fill="#a7b8ca" font-size="13">Red local de la tienda (el video no sale de aquí)</text>
+
+  <g font-size="14" fill="#fff">
+    <rect x="50" y="125" width="170" height="70" rx="10" fill="#132a42" stroke="#4087BA"/>
+    <text x="68" y="155" font-weight="700">Cámaras IP / NVR</text><text x="68" y="177" fill="#a7b8ca" font-size="12">RTSP · ONVIF</text>
+    <rect x="50" y="235" width="170" height="70" rx="10" fill="#132a42" stroke="#4087BA"/>
+    <text x="68" y="265" font-weight="700">Punto de venta</text><text x="68" y="287" fill="#a7b8ca" font-size="12">scan · void · pay</text>
+    <rect x="50" y="345" width="170" height="70" rx="10" fill="#132a42" stroke="#4087BA"/>
+    <text x="68" y="375" font-weight="700">Autopago (SCO)</text><text x="68" y="397" fill="#a7b8ca" font-size="12">eventos + cámara cenital</text>
+
+    <rect x="290" y="125" width="420" height="290" rx="12" fill="#10243a" stroke="#F2A31E"/>
+    <text x="310" y="155" font-weight="800" font-size="16">QIU Sentinel Edge</text>
+    <text x="310" y="175" fill="#a7b8ca" font-size="12">mini PC · NUC · Jetson · Docker</text>
+    <rect x="310" y="195" width="180" height="48" rx="8" fill="#132a42"/><text x="324" y="224" font-size="13">vision.py · YOLO / HOG</text>
+    <rect x="510" y="195" width="180" height="48" rx="8" fill="#132a42"/><text x="524" y="224" font-size="13">tracker.py · seguimiento</text>
+    <rect x="310" y="258" width="180" height="48" rx="8" fill="#132a42"/><text x="324" y="287" font-size="13">zones.py · polígonos</text>
+    <rect x="510" y="258" width="180" height="48" rx="8" fill="#132a42"/><text x="524" y="287" font-size="13">rules.py · motor de reglas</text>
+    <rect x="310" y="321" width="180" height="48" rx="8" fill="#132a42"/><text x="324" y="350" font-size="13">metrics.py · operación</text>
+    <rect x="510" y="321" width="180" height="48" rx="8" fill="#132a42"/><text x="524" y="350" font-size="13">savings.py · ROI</text>
+    <text x="310" y="398" fill="#a7b8ca" font-size="12">api.py · FastAPI + panel · watchlist.py (opcional, apagado)</text>
+  </g>
+  <path d="M220 160 H286" stroke="#8cbbe0" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M220 270 H286" stroke="#8cbbe0" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M220 380 H286" stroke="#8cbbe0" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- Salidas -->
+  <g font-size="14" fill="#fff">
+    <rect x="800" y="125" width="270" height="80" rx="10" fill="#132a42" stroke="#e8584f"/>
+    <text x="820" y="157" font-weight="700">Central de monitoreo</text><text x="820" y="180" fill="#a7b8ca" font-size="12">webhook JSON + ventana del clip</text>
+    <rect x="800" y="230" width="270" height="80" rx="10" fill="#132a42" stroke="#4087BA"/>
+    <text x="820" y="262" font-weight="700">Panel del operador</text><text x="820" y="285" fill="#a7b8ca" font-size="12">confirmar / descartar · métricas</text>
+    <rect x="800" y="335" width="270" height="80" rx="10" fill="#132a42" stroke="#F2A31E"/>
+    <text x="820" y="367" font-weight="700">Gerencia</text><text x="820" y="390" fill="#a7b8ca" font-size="12">dinero recuperado · ROI · filas</text>
+  </g>
+  <path d="M710 200 L796 168" stroke="#8cbbe0" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M710 270 H796" stroke="#8cbbe0" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M710 340 L796 372" stroke="#8cbbe0" stroke-width="2" marker-end="url(#a)"/>
+</svg>

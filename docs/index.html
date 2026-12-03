@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QIU Sentinel · Prevención de pérdidas con visión artificial</title>
+<meta name="description" content="QIU Sentinel convierte las cámaras que ya tiene tu negocio en un sistema que detecta ocultamiento de mercancía, artículos sin escanear en el autopago y salidas sin pagar, y te muestra cuánto dinero te ahorra.">
+<meta property="og:title" content="QIU Sentinel">
+<meta property="og:description" content="Tus cámaras ya graban todo. QIU Sentinel hace que entiendan lo que ven.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Questrial&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0b1a2b;--navy-2:#10243a;--line:rgba(255,255,255,.09);
+  --blue:#4087BA;--blue-soft:#8cbbe0;--yellow:#F2A31E;--red:#e8584f;--white:#ffffff;--muted:#a7b8ca;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--navy);color:var(--white);font:17px/1.6 Questrial,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+h1,h2,h3{font-family:Montserrat,system-ui,sans-serif;line-height:1.1;margin:0;letter-spacing:-.01em}
+.wrap{width:min(1180px,92vw);margin:auto}
+
+/* NAV */
+nav{position:fixed;inset:0 0 auto;z-index:50;display:flex;align-items:center;gap:28px;padding:14px 4vw;
+  background:linear-gradient(var(--navy) 30%,transparent);}
+nav .logo img{height:46px;width:auto;display:block}
+nav .links{display:flex;gap:22px;margin-left:auto;font-size:15px}
+nav .links a{text-decoration:none;color:var(--muted);transition:color .2s}
+nav .links a:hover{color:var(--white)}
+.btn{display:inline-flex;align-items:center;gap:8px;font:700 15px Montserrat;text-decoration:none;border-radius:10px;padding:12px 20px;
+  background:var(--yellow);color:#14110a;transition:transform .16s var(--ease),box-shadow .2s}
+.btn:hover{box-shadow:0 8px 28px rgba(242,163,30,.35)}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:transparent;color:var(--white);border:1px solid rgba(255,255,255,.25)}
+@media (max-width:820px){nav .links{display:none}}
+
+/* STORY (pinned 3D) */
+#story{position:relative}
+#stage{position:relative;height:100vh;overflow:hidden}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+#poster{position:absolute;inset:0;display:none;place-items:center;background:radial-gradient(circle at 60% 40%,#16365a,var(--navy) 70%)}
+#poster img{width:min(520px,70vw)}
+.vignette{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(9,22,36,.88) 0%,rgba(9,22,36,.55) 34%,transparent 58%),radial-gradient(ellipse at center,transparent 45%,rgba(6,14,24,.7) 100%)}
+@media (max-width:820px){.vignette{background:linear-gradient(0deg,rgba(9,22,36,.95) 0%,rgba(9,22,36,.6) 45%,transparent 70%)}}
+.captions{position:absolute;left:5vw;bottom:12vh;width:min(560px,88vw);z-index:5}
+.cap{position:absolute;left:0;bottom:0;opacity:0;transform:translateY(24px);filter:blur(6px)}
+.cap .kicker{font:700 13px Montserrat;color:var(--yellow);letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px}
+.cap h1{font-size:clamp(36px,4.6vw,64px);font-weight:800}
+.cap h2{font-size:clamp(28px,3.6vw,46px);font-weight:800}
+.cap p{color:#d5e2ee;font-size:clamp(16px,1.5vw,19px);max-width:46ch;margin:16px 0 0}
+.cap .row{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
+.hud{position:absolute;right:4vw;top:16vh;width:min(340px,80vw);z-index:5;display:flex;flex-direction:column;gap:12px}
+.toast{background:rgba(12,28,46,.82);backdrop-filter:blur(10px);border:1px solid var(--line);border-left:3px solid var(--red);
+  border-radius:12px;padding:14px 16px;opacity:0;transform:translateX(30px)}
+.toast.info{border-left-color:#3fb37f}.toast.warn{border-left-color:var(--yellow)}
+.toast small{color:var(--muted);font-size:12px;display:flex;justify-content:space-between}
+.toast b{display:block;font:700 15px Montserrat;margin:4px 0 2px}
+.toast span{font-size:14px;color:#cfdbe7}
+.counter{font:800 clamp(44px,6vw,84px) Montserrat;color:var(--yellow);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.progress{position:absolute;left:0;bottom:0;height:3px;background:var(--yellow);width:0;z-index:6}
+.scrollhint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);font-size:13px;color:var(--muted);z-index:5;letter-spacing:.08em}
+@media (max-width:820px){.hud{top:84px;bottom:auto;right:4vw;width:92vw}.toast{position:absolute;top:0;left:0;right:0;background:rgba(12,28,46,.97)}.captions{bottom:6vh}}
+
+/* SECTIONS */
+section.block{padding:120px 0;border-top:1px solid var(--line)}
+.eyebrow{font:700 13px Montserrat;color:var(--yellow);letter-spacing:.14em;text-transform:uppercase}
+.block h2{font-size:clamp(32px,4vw,52px);font-weight:800;margin:14px 0 18px;max-width:20ch}
+.lead{color:var(--muted);font-size:19px;max-width:60ch}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:56px}
+.step{padding-top:22px;border-top:2px solid var(--blue)}
+.step .n{font:800 15px Montserrat;color:var(--blue-soft)}
+.step h3{font-size:22px;margin:10px 0 8px}
+.step p{color:var(--muted);margin:0}
+.split{display:grid;grid-template-columns:1.1fr .9fr;gap:64px;align-items:center}
+.list{list-style:none;padding:0;margin:28px 0 0}
+.list li{padding:14px 0;border-bottom:1px solid var(--line);display:flex;gap:14px}
+.list li::before{content:"";flex:0 0 10px;height:10px;margin-top:9px;border-radius:50%;background:var(--yellow)}
+.biz{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+.biz span{border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:9px 16px;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:56px}
+.stat b{display:block;font:800 clamp(40px,4.6vw,60px) Montserrat;color:var(--yellow);letter-spacing:-.02em}
+.stat p{color:var(--muted);margin:6px 0 0;font-size:15px}
+.stat sup{font-size:12px}
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:48px;background:var(--navy-2);border:1px solid var(--line);border-radius:18px;padding:40px}
+.calc label{display:block;margin-bottom:22px;font-size:15px;color:#d5e2ee}
+.calc label output{float:right;font:700 15px Montserrat;color:var(--white);font-variant-numeric:tabular-nums}
+.calc input[type=range]{width:100%;accent-color:var(--yellow);margin-top:10px}
+.result{display:flex;flex-direction:column;justify-content:center}
+.result .big{font:800 clamp(44px,5.4vw,72px) Montserrat;color:var(--yellow);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.result dl{display:grid;grid-template-columns:1fr auto;gap:12px 20px;margin:28px 0 0;font-variant-numeric:tabular-nums}
+.result dt{color:var(--muted)} .result dd{margin:0;font:700 16px Montserrat;text-align:right}
+.note{color:var(--muted);font-size:13px;margin-top:22px}
+.integr{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:48px}
+.integr div{background:var(--navy);padding:26px}
+.integr b{font:700 16px Montserrat;display:block;margin-bottom:6px}
+.integr span{color:var(--muted);font-size:14px}
+.cta{text-align:center;padding:140px 0}
+.cta h2{margin:16px auto 22px;max-width:18ch}
+.cta .row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:34px}
+footer{border-top:1px solid var(--line);padding:40px 0;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+footer img{height:34px}
+.sources{font-size:12px;color:#7f93a8;margin-top:18px;line-height:1.7}
+.sources a{color:#9fb6cc}
+.reveal{opacity:0;transform:translateY(28px)}
+@media (max-width:900px){.steps,.stats,.split,.calc{grid-template-columns:1fr}.integr{grid-template-columns:1fr 1fr}.calc{padding:26px}}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="#" aria-label="QIU Sentinel, inicio"><img src="assets/logo-qiu-sentinel.svg" alt="QIU Sentinel" width="190" height="40"></a>
+  <div class="links">
+    <a href="#como">Cómo funciona</a><a href="#negocios">Para quién</a><a href="#ahorro">Calculadora</a><a href="#integracion">Integración</a><a href="https://github.com/jesusrojasquero94-ctrl/qiu-sentinel">GitHub</a>
+  </div>
+  <a class="btn" href="#contacto">Solicitar demo</a>
+</nav>
+
+<!-- HISTORIA CON SCROLL -->
+<div id="story">
+  <div id="stage">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="poster"><img src="assets/logo-qiu-sentinel.svg" alt="QIU Sentinel"></div>
+    <div class="vignette"></div>
+
+    <div class="hud" aria-live="polite">
+      <div class="toast warn" data-t="0"><small><span>Pasillo 4 · Dermocosmética</span><span>10:42:18</span></small><b>Posible ocultamiento · 85 %</b><span>Producto dejó de verse en mano, fuera de la cesta. En riesgo: $19,50</span></div>
+      <div class="toast" data-t="1"><small><span>Autopago 2</span><span>10:44:03</span></small><b>Artículos sin escanear · 80 %</b><span>4 artículos pasaron por el escáner, 2 se cobraron.</span></div>
+      <div class="toast" data-t="2"><small><span>Salida principal</span><span>10:45:51</span></small><b>Salida sin pagar · 90 %</b><span>Enviado a la central de monitoreo con el clip de 16 s.</span></div>
+      <div class="toast info" data-t="3"><small><span>Cajas</span><span>10:47:30</span></small><b>Fila de 7 personas</b><span>Más de 60 s esperando: abrir la caja 3.</span></div>
+    </div>
+
+    <div class="captions">
+      <div class="cap" data-c="0">
+        <div class="kicker">QIU Sentinel</div>
+        <h1>Tus cámaras ya graban todo. Ahora también entienden.</h1>
+        <p>Visión artificial sobre las cámaras que ya tienes para detectar robos en tiempo real, medir la operación y mostrarte cuánto dinero recuperas.</p>
+        <div class="row"><a class="btn" href="#contacto">Solicitar demo</a><a class="btn ghost" href="#como">Ver cómo funciona</a></div>
+      </div>
+      <div class="cap" data-c="1">
+        <div class="kicker">01 · Pasillos</div>
+        <h2>Un producto que entra al bolsillo, no a la cesta.</h2>
+        <p>Sentinel sigue cada artículo desde el anaquel. Si desaparece en la mano de alguien fuera de la cesta o la caja, la central recibe la alerta con el video.</p>
+      </div>
+      <div class="cap" data-c="2">
+        <div class="kicker">02 · Autopago</div>
+        <h2>Lo que pasa por el escáner contra lo que se cobra.</h2>
+        <p>Cruza el video del autopago con el punto de venta. Pases falsos, artículos tapados o llevados directo a la bolsa quedan registrados al instante.</p>
+      </div>
+      <div class="cap" data-c="3">
+        <div class="kicker">03 · Salida</div>
+        <h2>Aviso a la central antes de llegar a la puerta.</h2>
+        <p>Si alguien se dirige a la salida con mercancía sin pasar por caja, el equipo de seguridad lo sabe segundos antes, con la evidencia lista.</p>
+      </div>
+      <div class="cap" data-c="4">
+        <div class="kicker">04 · Operación</div>
+        <h2>También mide cómo trabaja la tienda.</h2>
+        <p>Filas, segundos por artículo en cada caja, anulaciones y puestos sin atender. Datos por estación, para decidir dónde reforzar el turno.</p>
+      </div>
+      <div class="cap" data-c="5">
+        <div class="kicker">05 · Resultado</div>
+        <div class="counter" id="counter">$0</div>
+        <h2 style="margin-top:8px">ahorro estimado al año por tienda.</h2>
+        <p>Calculado con supuestos editables: tiendas de $150.000 en ventas mensuales y 2 % de merma. Ajústalo a tu negocio más abajo.</p>
+      </div>
+    </div>
+    <div class="scrollhint" id="hint">Desliza para recorrer la tienda ↓</div>
+    <div class="progress" id="progress"></div>
+  </div>
+</div>
+
+<!-- CÓMO FUNCIONA -->
+<section class="block" id="como">
+  <div class="wrap">
+    <div class="eyebrow reveal">Cómo funciona</div>
+    <h2 class="reveal">Se instala sobre lo que ya tienes. Sin cambiar cámaras.</h2>
+    <p class="lead reveal">Un equipo pequeño en la tienda lee las cámaras por la red local, analiza el video ahí mismo y solo envía alertas y métricas. El video no sale de la tienda.</p>
+    <div class="steps">
+      <div class="step reveal"><div class="n">01</div><h3>Conecta</h3><p>Lee las cámaras IP y el grabador (RTSP/ONVIF) y los eventos del punto de venta. Dibujamos las zonas: anaqueles, autopago, cajas, salida.</p></div>
+      <div class="step reveal"><div class="n">02</div><h3>Detecta</h3><p>Modelos de visión siguen personas y productos. Un motor de reglas convierte los movimientos en señales con puntaje y clip de video.</p></div>
+      <div class="step reveal"><div class="n">03</div><h3>Decide una persona</h3><p>Cada alerta llega a la central para que un operador la revise, la confirme o la descarte. Así se mide la precisión y el dinero recuperado.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- DATOS -->
+<section class="block">
+  <div class="wrap">
+    <div class="eyebrow reveal">Por qué ahora</div>
+    <h2 class="reveal">El autopago llegó para quedarse. La pérdida también.</h2>
+    <div class="stats">
+      <div class="stat reveal"><b>54 %</b><p>de las transacciones en tiendas con autopago ya pasan por esas máquinas.<sup>1</sup></p></div>
+      <div class="stat reveal"><b>+22 %</b><p>de pérdidas en promedio durante el primer año tras instalar autopago.<sup>1</sup></p></div>
+      <div class="stat reveal"><b>+25 %</b><p>subieron las pérdidas por hurto en supermercados de Colombia entre 2024 y 2025.<sup>2</sup></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- PARA QUIÉN -->
+<section class="block" id="negocios">
+  <div class="wrap split">
+    <div>
+      <div class="eyebrow reveal">Para cualquier negocio</div>
+      <h2 class="reveal">Diseñado con una cadena de farmacias en mente. Útil en cualquier tienda.</h2>
+      <p class="lead reveal">Lo pensamos para farmacias de gran formato con autopago y operación de 24 horas, donde el robo hormiga ocurre a diario. Las mismas reglas sirven en cualquier comercio con anaqueles, cajas y una puerta.</p>
+      <div class="biz reveal"><span>Farmacias</span><span>Supermercados</span><span>Tiendas de conveniencia</span><span>Moda y calzado</span><span>Ferreterías</span><span>Licorerías</span><span>Electrónica</span><span>Depósitos y almacenes</span></div>
+    </div>
+    <ul class="list reveal">
+      <li>Ocultamiento de mercancía en pasillos y zonas de alto valor</li>
+      <li>Artículos sin escanear y evasión del escáner en el autopago</li>
+      <li>Salida sin pasar por caja</li>
+      <li>Permanencia sospechosa en anaqueles de alto valor</li>
+      <li>Filas largas y puestos sin atender</li>
+      <li>Rendimiento por caja: segundos por artículo, anulaciones, ventas</li>
+      <li>Panel de dinero recuperado y retorno de la inversión</li>
+    </ul>
+  </div>
+</section>
+
+<!-- CALCULADORA -->
+<section class="block" id="ahorro">
+  <div class="wrap">
+    <div class="eyebrow reveal">Calculadora</div>
+    <h2 class="reveal">¿Cuánto te estaría ahorrando?</h2>
+    <p class="lead reveal">Mueve los valores a la realidad de tu negocio. Es la misma fórmula que usa el panel de QIU Sentinel.</p>
+    <div class="calc reveal">
+      <div>
+        <label>Ventas mensuales por tienda <output id="o-sales"></output><input id="i-sales" type="range" min="10000" max="1000000" step="5000" value="150000"></label>
+        <label>Merma actual <output id="o-shrink"></output><input id="i-shrink" type="range" min="0.5" max="5" step="0.1" value="2"></label>
+        <label>Parte de la merma por robo <output id="o-theft"></output><input id="i-theft" type="range" min="20" max="90" step="5" value="60"></label>
+        <label>Reducción esperada <output id="o-red"></output><input id="i-red" type="range" min="10" max="60" step="5" value="40"></label>
+        <label>Número de tiendas <output id="o-stores"></output><input id="i-stores" type="range" min="1" max="300" step="1" value="1"></label>
+      </div>
+      <div class="result">
+        <div style="color:var(--muted)">Ahorro anual estimado</div>
+        <div class="big" id="r-year">$0</div>
+        <dl>
+          <dt>Pérdida mensual por robo hoy</dt><dd id="r-loss"></dd>
+          <dt>Ahorro mensual estimado</dt><dd id="r-month"></dd>
+          <dt>Costo mensual de referencia</dt><dd id="r-cost"></dd>
+          <dt>Beneficio neto mensual</dt><dd id="r-net"></dd>
+          <dt>Retorno sobre el costo</dt><dd id="r-roi"></dd>
+        </dl>
+        <p class="note">Estimación con supuestos, no una garantía. El costo de referencia es de $290 por tienda al mes. El ahorro real se mide con las alertas que tu equipo confirma en el panel.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- INTEGRACIÓN -->
+<section class="block" id="integracion">
+  <div class="wrap">
+    <div class="eyebrow reveal">Integración</div>
+    <h2 class="reveal">Se conecta a tu central de monitoreo.</h2>
+    <p class="lead reveal">Las alertas salen por webhook en formato JSON, con la ventana de video para pedir el clip al grabador. Funciona con lo que tu central ya usa.</p>
+    <div class="integr reveal">
+      <div><b>Cámaras</b><span>Hikvision, Dahua, Axis, Uniview y cualquier RTSP/ONVIF</span></div>
+      <div><b>Video</b><span>Milestone, Genetec, Nx Witness, NVR propios</span></div>
+      <div><b>Punto de venta</b><span>Eventos de escaneo, anulación y pago vía API</span></div>
+      <div><b>Avisos</b><span>Central, PSIM, n8n, correo, Telegram o WhatsApp</span></div>
+    </div>
+    <ul class="list reveal" style="margin-top:48px">
+      <li>El video se procesa dentro de la tienda; solo salen alertas y métricas.</li>
+      <li>Cada alerta la revisa una persona antes de actuar. El sistema no acusa a nadie.</li>
+      <li>El módulo de reincidentes viene apagado. Solo se activa con denuncias formales, base legal y retención limitada.</li>
+      <li>Las métricas de rendimiento son por caja o puesto, no por persona, y el personal debe ser informado.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="block cta" id="contacto">
+  <div class="wrap">
+    <div class="eyebrow reveal">Demo</div>
+    <h2 class="reveal">Probémoslo en una de tus tiendas.</h2>
+    <p class="lead reveal" style="margin:auto">Instalamos un piloto en una tienda, lo medimos por 30 días y te mostramos las alertas confirmadas y el dinero recuperado.</p>
+    <div class="row reveal">
+      <a class="btn" href="mailto:qiuagency2023@gmail.com?subject=Demo%20QIU%20Sentinel">Escríbenos</a>
+      <a class="btn ghost" href="https://github.com/jesusrojasquero94-ctrl/qiu-sentinel">Ver el código</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <img src="assets/logo-qiu-sentinel.svg" alt="QIU Sentinel" width="160" height="34">
+    <div>Desarrollado por <a href="https://qiuagency.com">Qiu Agency</a> by Qiu Capital Group, C.A. · RIF J-50880192-0</div>
+  </div>
+  <div class="wrap sources">
+    Fuentes: 1. <a href="https://le.ac.uk/news/2026/june/retail-loss-self-checkout">University of Leicester / ECR Retail Loss, 2026</a>. 2. <a href="https://www.noticiasrcn.com/colombia/cuales-son-los-productos-que-mas-se-roban-de-los-supermercados-en-colombia-fenalco-responde-1077377">Fenalco, vía Noticias RCN</a>. La animación es una recreación ilustrativa; las cifras del recorrido y de la calculadora son estimaciones con supuestos editables.
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script>
+/* ---------- Calculadora (misma fórmula que sentinel/savings.py) ---------- */
+(function(){
+  const $=id=>document.getElementById(id);
+  const usd=n=>"$"+Math.round(n).toLocaleString("es-VE");
+  const COST=290;
+  function calc(){
+    const sales=+$("i-sales").value, shrink=+$("i-shrink").value/100, theft=+$("i-theft").value/100,
+          red=+$("i-red").value/100, stores=+$("i-stores").value;
+    $("o-sales").textContent=usd(sales); $("o-shrink").textContent=(shrink*100).toLocaleString("es-VE",{minimumFractionDigits:1,maximumFractionDigits:1})+" %";
+    $("o-theft").textContent=Math.round(theft*100)+" %"; $("o-red").textContent=Math.round(red*100)+" %"; $("o-stores").textContent=stores;
+    const loss=sales*shrink*theft, saved=loss*red, net=saved-COST;
+    $("r-loss").textContent=usd(loss*stores); $("r-month").textContent=usd(saved*stores);
+    $("r-cost").textContent=usd(COST*stores); $("r-net").textContent=usd(net*stores);
+    $("r-roi").textContent=Math.round(100*net/COST)+" %"; $("r-year").textContent=usd(saved*12*stores);
+  }
+  document.querySelectorAll(".calc input").forEach(i=>i.addEventListener("input",calc)); calc();
+})();
+</script>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const caps = [...document.querySelectorAll(".cap")];
+const toasts = [...document.querySelectorAll(".toast")];
+const counterEl = document.getElementById("counter");
+const ANNUAL = 150000*0.02*0.6*0.4*12;   // 8.640 USD con los supuestos por defecto
+
+gsap.registerPlugin(ScrollTrigger);
+
+/* Revelado de secciones */
+if (!reduce) {
+  gsap.utils.toArray(".reveal").forEach(el => gsap.to(el, {opacity:1, y:0, duration:.9, ease:"expo.out",
+    scrollTrigger:{trigger:el, start:"top 86%"}}));
+}
+
+/* ---------- Escena 3D: tienda procedimental ---------- */
+const canvas = document.getElementById("scene");
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:"high-performance"});
+} catch (e) { renderer = null; }
+const lowEnd = /Mobi/.test(navigator.userAgent) && (navigator.hardwareConcurrency||8) <= 4;
+
+if (!renderer || lowEnd) {
+  document.getElementById("poster").style.display = "grid";
+  canvas.style.display = "none";
+}
+
+const S = { p: 0 };
+const C = { blue: 0x4087BA, yellow: 0xF2A31E, red: 0xe8584f, navy: 0x0b1a2b };
+let scene, camera, refs = {};
+
+if (renderer && !lowEnd) {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(C.navy);
+  scene.fog = new THREE.Fog(C.navy, 26, 60);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+  camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+
+  // Luces: clave cálida + relleno frío
+  scene.add(new THREE.HemisphereLight(0x9cc6ec, 0x0b1a2b, 0.55));
+  const key = new THREE.DirectionalLight(0xffe2b8, 2.2);
+  key.position.set(10, 18, 8); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, {left:-20, right:20, top:20, bottom:-20});
+  scene.add(key);
+
+  const mat = (color, o={}) => new THREE.MeshPhysicalMaterial({color, roughness:.55, metalness:.05, ...o});
+
+  // Piso
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), mat(0x12263c, {roughness:.35, clearcoat:.4}));
+  floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+  const grid = new THREE.GridHelper(80, 80, 0x1d3a58, 0x163049); grid.position.y = .01; scene.add(grid);
+
+  // Góndolas con productos (InstancedMesh)
+  const productColors = [0x4087BA, 0xF2A31E, 0xe9eef3, 0x6fa8d6, 0xd9822b, 0x9ab7cf];
+  const prodGeo = new THREE.BoxGeometry(.32, .42, .26);
+  const prodMat = mat(0xffffff, {roughness:.4});
+  const gondolas = [{x:-6, z:-4}, {x:-6, z:0}, {x:-6, z:4}, {x:2, z:-4}, {x:2, z:0}];
+  let count = 0; const items = [];
+  gondolas.forEach(g => {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(6, 2.2, .9), mat(0x1b3550));
+    body.position.set(g.x, 1.1, g.z); body.castShadow = body.receiveShadow = true; scene.add(body);
+    for (let lvl = 0; lvl < 3; lvl++) for (let i = 0; i < 14; i++) for (const side of [-1, 1]) {
+      items.push([g.x - 2.75 + i*.42, .5 + lvl*.7, g.z + side*.52]);
+    }
+  });
+  const inst = new THREE.InstancedMesh(prodGeo, prodMat, items.length);
+  const m4 = new THREE.Matrix4(), col = new THREE.Color();
+  items.forEach((p, i) => { m4.setPosition(...p); inst.setMatrixAt(i, m4); inst.setColorAt(i, col.set(productColors[i % productColors.length])); });
+  inst.castShadow = true; scene.add(inst);
+
+  // Anaquel de alto valor (dermocosmética) con luz cálida
+  const hv = new THREE.Mesh(new THREE.BoxGeometry(4, 2.4, .8), mat(0x22405f));
+  hv.position.set(9, 1.2, -6); hv.castShadow = true; scene.add(hv);
+  const hvGlow = new THREE.PointLight(C.yellow, 6, 7); hvGlow.position.set(9, 3, -4.5); scene.add(hvGlow);
+  for (let i = 0; i < 8; i++) for (let l = 0; l < 3; l++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(.3, .45, .25), mat(i % 2 ? 0xf3d7a1 : 0xffffff, {clearcoat:1, roughness:.2}));
+    b.position.set(7.4 + i*.45, .6 + l*.7, -5.5); b.castShadow = true; scene.add(b);
+  }
+
+  // Autopago (kiosco)
+  const sco = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1, 1.1), mat(0xdfe7ee, {roughness:.3}));
+  base.position.y = .5; base.castShadow = true; sco.add(base);
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(.9, .7, .06), mat(0x0b1a2b, {emissive:C.blue, emissiveIntensity:.9}));
+  screen.position.set(-.6, 1.5, -.3); screen.rotation.x = -.25; sco.add(screen);
+  const scanner = new THREE.Mesh(new THREE.BoxGeometry(.7, .03, .6), mat(0x111111, {emissive:C.red, emissiveIntensity:.0}));
+  scanner.position.set(-.35, 1.02, .05); sco.add(scanner);
+  const bagArea = new THREE.Mesh(new THREE.BoxGeometry(.8, .03, .7), mat(0x2a4560));
+  bagArea.position.set(.7, 1.02, .05); sco.add(bagArea);
+  sco.position.set(-2, 0, 9); scene.add(sco);
+  refs.scanner = scanner;
+
+  // Salida
+  const exitFrame = new THREE.Group();
+  const postGeo = new THREE.BoxGeometry(.25, 3, .25);
+  const pA = new THREE.Mesh(postGeo, mat(0xdfe7ee)); pA.position.set(-1.4, 1.5, 0);
+  const pB = pA.clone(); pB.position.x = 1.4;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(3.05, .25, .25), mat(0xdfe7ee)); top.position.y = 3;
+  const exitLight = new THREE.Mesh(new THREE.BoxGeometry(1.2, .3, .05), mat(0x111111, {emissive:0x3fb37f, emissiveIntensity:1.2}));
+  exitLight.position.set(0, 3.4, 0);
+  exitFrame.add(pA, pB, top, exitLight); exitFrame.position.set(12, 0, 8); scene.add(exitFrame);
+  refs.exitLight = exitLight;
+
+  // Cámaras de techo con cono de visión
+  const coneMat = new THREE.MeshBasicMaterial({color:C.blue, transparent:true, opacity:.06, depthWrite:false});
+  [[9, -2], [-2, 6], [11, 5]].forEach(([x, z]) => {
+    const cam = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, .4, 16), mat(0xffffff));
+    cam.position.set(x, 5.5, z); cam.rotation.z = Math.PI/2; scene.add(cam);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(3.2, 5.4, 32, 1, true), coneMat);
+    cone.position.set(x, 2.8, z); scene.add(cone);
+  });
+
+  // Personas (cápsulas) con caja de detección
+  const personMat = mat(0x8ea6bd, {roughness:.6});
+  const boxMat = (c) => new THREE.LineBasicMaterial({color:c, transparent:true, opacity:.9});
+  function person(color = 0x8ea6bd) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(.32, 1.0, 6, 16), color === 0x8ea6bd ? personMat : mat(color));
+    body.position.y = .85; body.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.24, 20, 16), body.material);
+    head.position.y = 1.85; head.castShadow = true;
+    const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 2.3, 1)), boxMat(C.blue));
+    box.position.y = 1.15;
+    g.add(body, head, box); g.userData.box = box; scene.add(g); return g;
+  }
+  refs.thief = person(0xa9bccd);
+  refs.shopper = person(); refs.shopper.position.set(-3.6, 0, 2);
+  refs.scoUser = person(); refs.scoUser.position.set(-2.3, 0, 10.3);
+  refs.queue = [...Array(7)].map((_, i) => { const p = person(); p.position.set(-8 + i*1.05, 0, 12.5); p.visible = false; return p; });
+  refs.walkers = [person(), person()];
+
+  // Producto robado + caja amarilla
+  refs.item = new THREE.Mesh(new THREE.BoxGeometry(.3, .45, .25), mat(0xF2A31E, {emissive:C.yellow, emissiveIntensity:.25, clearcoat:1}));
+  refs.item.castShadow = true; scene.add(refs.item);
+  refs.itemBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(.6, .75, .6)), boxMat(C.yellow));
+  scene.add(refs.itemBox);
+
+  // Artículos del autopago
+  refs.scoItems = [...Array(4)].map(() => { const b = new THREE.Mesh(new THREE.BoxGeometry(.22, .3, .2), mat(0xffffff)); b.castShadow = true; scene.add(b); return b; });
+
+  // Pulso de alerta (anillo en el piso)
+  refs.ring = new THREE.Mesh(new THREE.RingGeometry(.6, .75, 48), new THREE.MeshBasicMaterial({color:C.red, transparent:true, opacity:0, side:THREE.DoubleSide}));
+  refs.ring.rotation.x = -Math.PI/2; refs.ring.position.y = .03; scene.add(refs.ring);
+
+  resize(); addEventListener("resize", resize);
+}
+
+function resize() {
+  if (!renderer) return;
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix();
+}
+
+/* ---------- Coreografía: todo es función del progreso p (0..1) ---------- */
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp01 = t => Math.min(1, Math.max(0, t));
+const seg = (p, a, b) => clamp01((p - a) / (b - a));
+const ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// Fotogramas de cámara [p, posición, objetivo]
+const shots = [
+  [0.00, V(22, 18, 24), V(-5, 0, 2)],
+  [0.14, V(16, 9, 10), V(8, 1, -4)],
+  [0.30, V(14, 5, 2), V(9, 1.2, -5)],
+  [0.36, V(5, 6.5, 18), V(-3.5, 1, 9)],
+  [0.50, V(2.5, 4.6, 15.5), V(-3.5, 1, 9)],
+  [0.56, V(24, 9, 20), V(9, 1, 6)],
+  [0.66, V(21, 7, 16), V(9, 1, 6)],
+  [0.70, V(-2, 8, 24), V(-8, 1, 11)],
+  [0.82, V(0, 7, 22), V(-8, 1, 11)],
+  [1.00, V(26, 26, 30), V(-6, 0, 2)],
+];
+function cameraAt(p) {
+  let i = 0; while (i < shots.length - 2 && p > shots[i+1][0]) i++;
+  const [p0, a0, t0] = shots[i], [p1, a1, t1] = shots[i+1];
+  const t = ease(seg(p, p0, p1));
+  return [a0.clone().lerp(a1, t), t0.clone().lerp(t1, t)];
+}
+
+const CAP_RANGES = [[0, .13], [.14, .31], [.32, .49], [.50, .64], [.65, .80], [.81, 1.01]];
+const TOAST_AT = [.25, .45, .60, .76];
+const narrow = matchMedia("(max-width: 820px)");
+
+function update(p, now) {
+  // Subtítulos: crossfade, siempre uno visible
+  CAP_RANGES.forEach(([a, b], i) => {
+    const fadeIn = i === 0 ? 1 : seg(p, a - .02, a + .02);
+    const fadeOut = i === CAP_RANGES.length - 1 ? 1 : 1 - seg(p, b - .02, b + .02);
+    const o = Math.min(fadeIn, fadeOut);
+    const el = caps[i];
+    el.style.opacity = o; el.style.transform = `translateY(${(1 - o) * 24}px)`; el.style.filter = `blur(${(1 - o) * 6}px)`;
+    el.style.pointerEvents = o > .5 ? "auto" : "none";
+  });
+  toasts.forEach((el, i) => {
+    let o = seg(p, TOAST_AT[i], TOAST_AT[i] + .03) * (1 - seg(p, .84, .88));
+    if (narrow.matches && i < TOAST_AT.length - 1) o *= 1 - seg(p, TOAST_AT[i + 1] - .015, TOAST_AT[i + 1]);   // móvil: una a la vez
+    el.style.opacity = o; el.style.transform = `translateX(${(1 - o) * 30}px)`;
+  });
+  counterEl.textContent = "$" + Math.round(ANNUAL * ease(seg(p, .83, .95))).toLocaleString("es-VE");
+  document.getElementById("progress").style.width = (p * 100) + "%";
+  document.getElementById("hint").style.opacity = 1 - seg(p, 0, .04);
+
+  if (!scene) return;
+  const [pos, tgt] = cameraAt(p);
+  camera.position.copy(pos); camera.lookAt(tgt);
+
+  // --- Ladrón: entra, toma 1 producto, lo oculta, va a la salida
+  const th = refs.thief, walkIn = ease(seg(p, .14, .22)), toExit = ease(seg(p, .52, .63));
+  th.position.set(lerp(lerp(4, 9, walkIn), 12, toExit), 0, lerp(lerp(3, -4.4, walkIn), 7.6, toExit));
+  th.rotation.y = toExit > 0 ? -.6 : 0;
+  const alarm = p > .25;
+  th.userData.box.material.color.set(alarm ? C.red : C.blue);
+  th.userData.box.material.opacity = .4 + .5 * (alarm ? (Math.sin(now * .008) * .5 + .5) : 1);
+
+  // Producto: anaquel → mano → bolsillo (desaparece)
+  const pick = ease(seg(p, .22, .25)), hide = ease(seg(p, .25, .28));
+  const shelf = V(9, 1.35, -5.5), hand = V(th.position.x + .35, 1.2, th.position.z + .3), pocket = V(th.position.x, .95, th.position.z);
+  const ip = shelf.clone().lerp(hand, pick).lerp(pocket, hide);
+  refs.item.position.copy(ip); refs.item.scale.setScalar(1 - hide * .9);
+  refs.item.visible = refs.itemBox.visible = p < .3 && p > .12;
+  refs.itemBox.position.copy(ip); refs.itemBox.material.opacity = 1 - hide;
+
+  // --- Autopago: 4 artículos cruzan, 2 encienden el escáner
+  const sp = seg(p, .37, .47);
+  refs.scoItems.forEach((b, i) => {
+    const t = clamp01(sp * 4 - i);
+    const x = -3.3 + t * 2.4;
+    b.position.set(x, 1.2 + Math.sin(t * Math.PI) * .25, 9.05);
+    b.visible = p > .34 && p < .52;
+  });
+  const overScanner = refs.scoItems.findIndex((b, i) => b.visible && Math.abs(b.position.x - (-2.35)) < .25);
+  refs.scanner.material.emissiveIntensity = overScanner >= 0 && overScanner % 2 === 0 ? 2.5 : (p > .45 && p < .52 ? 1.2 + Math.sin(now * .012) : 0);
+  refs.scanner.material.emissive.set(overScanner >= 0 && overScanner % 2 === 0 ? 0x3fb37f : C.red);
+
+  // --- Salida: luz pasa a rojo cuando se alerta
+  refs.exitLight.material.emissive.set(p > .6 && p < .7 ? C.red : 0x3fb37f);
+
+  // --- Fila
+  refs.queue.forEach((q, i) => { q.visible = p > .66 + i * .012; q.userData.box.material.color.set(p > .76 ? C.yellow : C.blue); });
+
+  // --- Clientes que caminan (vida en la tienda)
+  refs.walkers.forEach((w, i) => {
+    const t = (now * .00004 + i * .5) % 1;
+    w.position.set(lerp(-10, 6, t), 0, i ? -2 : 2.1);
+  });
+  refs.shopper.rotation.y = Math.sin(now * .001) * .4;
+
+  // --- Anillo de alerta bajo el evento activo
+  const ringAt = p < .32 ? [th.position.x, th.position.z, seg(p, .25, .27)] : p < .5 ? [-2, 10.4, seg(p, .45, .46)]
+               : p < .66 ? [th.position.x, th.position.z, seg(p, .6, .61)] : [-5, 12.5, seg(p, .76, .77) * (p < .82)];
+  refs.ring.position.x = ringAt[0]; refs.ring.position.z = ringAt[1];
+  const pulse = (now * .0015) % 1;
+  refs.ring.scale.setScalar(1 + pulse * 2.2);
+  refs.ring.material.opacity = ringAt[2] * (1 - pulse) * .8;
+  refs.ring.material.color.set(p > .66 ? C.yellow : C.red);
+
+  renderer.render(scene, camera);
+}
+
+/* ---------- Scroll ---------- */
+if (reduce) {
+  // Sin pin ni scrub: escena fija y subtítulos apilados
+  document.getElementById("stage").style.height = "auto";
+  document.querySelector(".captions").style.cssText = "position:relative;left:auto;bottom:auto;padding:120px 5vw 40px;width:auto";
+  caps.forEach(c => { c.style.cssText = "position:relative;opacity:1;transform:none;filter:none;margin-bottom:56px"; });
+  document.querySelector(".hud").style.display = "none";
+  canvas.style.display = "none"; document.getElementById("poster").style.cssText = "display:grid;position:relative;height:60vh";
+  counterEl.textContent = "$" + Math.round(ANNUAL).toLocaleString("es-VE");
+} else {
+  gsap.to(S, {p: 1, ease: "none", scrollTrigger: {trigger: "#story", start: "top top", end: "+=650%", scrub: .8, pin: "#stage"}});
+  let visible = true;
+  new IntersectionObserver(([e]) => visible = e.isIntersecting).observe(document.getElementById("stage"));
+  const loop = (now) => { if (visible && !document.hidden) update(S.p, now); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

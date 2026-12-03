@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QIU Sentinel · Central de monitoreo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Questrial&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0d1e30;--panel:#132a42;--line:#21405f;--blue:#4087BA;--yellow:#F2A31E;--white:#fff;--muted:#9fb3c8;--red:#e5534b;--green:#3fb37f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--navy);color:var(--white);font:15px/1.5 Questrial,system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:16px 24px;border-bottom:1px solid var(--line)}
+  header h1{font:800 18px Montserrat;margin:0;letter-spacing:.2px}
+  header h1 span{color:var(--yellow)}
+  header .sp{flex:1}
+  button{font:600 13px Montserrat;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;transition:transform .12s,background .2s}
+  button:active{transform:scale(.97)}
+  .primary{background:var(--yellow);color:#111}
+  .ghost{background:transparent;color:var(--white);border:1px solid var(--line)}
+  main{display:grid;grid-template-columns:1fr 380px;gap:20px;padding:20px 24px;max-width:1400px;margin:auto}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .kpi b{display:block;font:800 26px Montserrat;font-variant-numeric:tabular-nums}
+  .kpi small{color:var(--muted)}
+  .kpi.money b{color:var(--yellow)}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:20px}
+  h2{font:700 14px Montserrat;margin:0 0 12px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:400;font-size:13px}
+  .feed{max-height:calc(100vh - 140px);overflow:auto}
+  .alert{border-left:3px solid var(--blue);background:#0f2236;border-radius:8px;padding:12px;margin-bottom:10px}
+  .alert.high{border-color:var(--red)} .alert.medium{border-color:var(--yellow)} .alert.info{border-color:var(--green)}
+  .alert .top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+  .alert .kind{font:700 13px Montserrat;margin:4px 0}
+  .alert .acts{display:flex;gap:8px;margin-top:8px}
+  .alert .acts button{padding:6px 10px;font-size:12px}
+  .ok{background:var(--green);color:#fff}.no{background:#2a3f56;color:#fff}
+  .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#22384f}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:16px}
+  @media (max-width:1000px){main{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><circle cx="30" cy="30" r="22" fill="none" stroke="#4087BA" stroke-width="9"/><circle cx="30" cy="30" r="8" fill="#F2A31E"/><path d="M42 42 L56 56" stroke="#4087BA" stroke-width="9" stroke-linecap="round"/></svg>
+  <h1>QIU <span>Sentinel</span> · Central de monitoreo</h1>
+  <div class="sp"></div>
+  <button class="ghost" onclick="refresh()">Actualizar</button>
+  <button class="primary" onclick="demo()">Cargar demo</button>
+</header>
+<main>
+  <div>
+    <div class="kpis">
+      <div class="kpi money"><small>Recuperado (confirmado)</small><b id="k-rec">$0</b></div>
+      <div class="kpi"><small>Alertas pendientes</small><b id="k-pen">0</b></div>
+      <div class="kpi"><small>Precisión de alertas</small><b id="k-pre">—</b></div>
+      <div class="kpi money"><small>Ahorro mensual estimado</small><b id="k-pro">$0</b></div>
+    </div>
+    <section>
+      <h2>Rendimiento por caja</h2>
+      <table><thead><tr><th>Caja</th><th>Transacciones</th><th>Artículos</th><th>Seg/artículo</th><th>Art/min</th><th>Anulaciones</th><th>Ventas</th></tr></thead><tbody id="lanes"></tbody></table>
+    </section>
+    <section>
+      <h2>Filas y cobertura de puestos</h2>
+      <table><thead><tr><th>Punto</th><th>Indicador</th><th>Valor</th></tr></thead><tbody id="ops"></tbody></table>
+    </section>
+    <section>
+      <h2>Proyección de ahorro</h2>
+      <table><tbody id="proj"></tbody></table>
+    </section>
+  </div>
+  <aside>
+    <section class="feed"><h2>Alertas en vivo</h2><div id="feed"><p style="color:var(--muted)">Sin alertas. Pulsa «Cargar demo» para ver una simulación de tienda.</p></div></section>
+  </aside>
+</main>
+<footer>Desarrollado por Qiu Agency by Qiu Capital Group, C.A. · RIF J-50880192-0 · Cada alerta es una señal para revisión humana, no una acusación.</footer>
+<script>
+const KEY = localStorage.getItem("sentinel_key") || "";
+const H = {"Content-Type":"application/json", ...(KEY ? {"X-API-Key": KEY} : {})};
+const $ = id => document.getElementById(id);
+const money = n => "$" + Number(n||0).toLocaleString("es-VE",{minimumFractionDigits:2, maximumFractionDigits:2});
+const LABEL = {posible_ocultamiento:"Posible ocultamiento", autopago_no_escaneado:"Autopago: artículo no escaneado",
+  autopago_evasion_escaner:"Autopago: evasión del escáner", salida_sin_pagar:"Salida sin pagar",
+  permanencia_zona_alto_valor:"Permanencia en zona de alto valor", cola_larga:"Fila larga", coincidencia_lista_revision:"Lista de revisión"};
+async function api(path, opts={}){const r = await fetch(path,{headers:H,...opts}); if(!r.ok) throw new Error(await r.text()); return r.json();}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+async function refresh(){
+  const [alerts, s, ops] = await Promise.all([api("/alerts"), api("/savings"), api("/metrics/ops")]);
+  $("k-rec").textContent = money(s.real.recuperado);
+  $("k-pen").textContent = alerts.filter(a=>a.status==="pendiente").length;
+  $("k-pre").textContent = s.real.precision==null ? "—" : Math.round(s.real.precision*100)+"%";
+  $("k-pro").textContent = money(s.proyectado.ahorro_mensual_estimado);
+  $("feed").innerHTML = alerts.length ? alerts.map(a=>`
+    <div class="alert ${a.severity}">
+      <div class="top"><span>${new Date(a.ts*1000).toLocaleTimeString("es-VE")} · ${esc(a.camera_id)}</span><span class="tag">${a.status}</span></div>
+      <div class="kind">${LABEL[a.kind]||a.kind} · ${Math.round(a.score*100)}%</div>
+      <div>${esc(a.message)}</div>
+      ${a.estimated_value ? `<div style="color:var(--yellow)">En riesgo: ${money(a.estimated_value)}</div>`:""}
+      ${a.status==="pendiente" ? `<div class="acts"><button class="ok" onclick="rev(${a.id},'confirmada',${a.estimated_value})">Confirmar</button><button class="no" onclick="rev(${a.id},'descartada',0)">Descartar</button></div>`:""}
+    </div>`).join("") : $("feed").innerHTML;
+  $("lanes").innerHTML = Object.entries(ops.cajas).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.transacciones}</td><td>${v.articulos}</td><td>${v.seg_por_articulo}</td><td>${v.articulos_por_minuto}</td><td>${v.anulaciones}</td><td>${money(v.ventas)}</td></tr>`).join("");
+  $("ops").innerHTML = Object.entries(ops.colas).map(([k,v])=>`<tr><td>${esc(k)}</td><td>Fila promedio / máx.</td><td>${v.promedio} / ${v.max}</td></tr>`).join("")
+    + Object.entries(ops.cobertura_puestos).map(([k,v])=>`<tr><td>${esc(k)}</td><td>Puesto atendido</td><td>${v}%</td></tr>`).join("");
+  const p = s.proyectado;
+  $("proj").innerHTML = [["Pérdida mensual por robo (línea base)",money(p.perdida_mensual_por_robo)],["Ahorro mensual estimado",money(p.ahorro_mensual_estimado)],
+    ["Costo mensual",money(p.costo_mensual)],["Beneficio neto mensual",money(p.beneficio_neto_mensual)],["ROI",p.roi_pct+"%"],["Ahorro anual estimado",money(p.ahorro_anual_estimado)]]
+    .map(([a,b])=>`<tr><td>${a}</td><td style="text-align:right">${b}</td></tr>`).join("");
+}
+async function rev(id,status,value){await api(`/alerts/${id}/review`,{method:"POST",body:JSON.stringify({status,reviewer:"operador",recovered_value:value})}); refresh();}
+async function demo(){await api("/demo/run?auto_review=false",{method:"POST"}); refresh();}
+refresh().catch(()=>{});
+setInterval(()=>refresh().catch(()=>{}), 5000);
+</script>
+</body>
+</html>

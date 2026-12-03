@@ -1,0 +1,14 @@
+# Un nodo por tienda (mini PC, NUC o Jetson) en la misma red que el NVR.
+services:
+  sentinel:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    env_file: ../.env              # CAM_USER, CAM_PASS, SENTINEL_API_KEY, SENTINEL_WEBHOOK_URL...
+    environment:
+      SENTINEL_CONFIG: /app/config/sentinel.yaml
+      SENTINEL_CAMERAS: "1"
+    volumes:
+      - ../config/sentinel.yaml:/app/config/sentinel.yaml:ro
