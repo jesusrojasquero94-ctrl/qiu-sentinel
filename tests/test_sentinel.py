@@ -159,3 +159,61 @@ def test_api_demo_review_and_savings():
     assert c.get("/metrics/ops").json()["cajas"]
     assert c.post("/pos/events", json={"lane": "X", "ts": 1, "type": "bogus"}).status_code == 422
     assert c.get("/").status_code == 200
+
+
+# ---------------------------------------------------------------- login de la app
+def test_password_hash_roundtrip_and_rejects_wrong():
+    from sentinel.auth import hash_password, verify_password
+    h = hash_password("clave-segura-123", iterations=1000)
+    assert h.startswith("pbkdf2_sha256$1000$")
+    assert verify_password("clave-segura-123", h)
+    assert not verify_password("otra", h)
+    assert not verify_password("x", "basura")
+
+
+def test_token_signature_and_expiry():
+    from sentinel.auth import User, UserStore
+    st = UserStore(secret=b"s" * 32)
+    tok, exp = st.issue(User("a@b.com", "Ana", "operador"), now=1000)
+    assert st.verify(tok, now=1001)["email"] == "a@b.com"
+    assert st.verify(tok, now=exp + 1) is None
+    payload, sig = tok.split(".")
+    assert st.verify(payload + "." + sig[:-2] + "AA", now=1001) is None
+
+
+def test_lockout_after_failed_attempts():
+    from sentinel.auth import MAX_FAILS, UserStore, hash_password
+    st = UserStore.from_config([{"email": "Ana@Tienda.com", "name": "Ana", "role": "supervisor",
+                                 "password_hash": hash_password("clave-segura-123", iterations=1000)}])
+    for _ in range(MAX_FAILS):
+        assert st.authenticate("ana@tienda.com", "mala") is None
+    assert st.locked_for("ana@tienda.com") > 0
+
+
+def test_api_login_flow_demo():
+    from fastapi.testclient import TestClient
+    from sentinel import api
+    from sentinel.auth import DEMO_EMAIL, DEMO_PASSWORD
+    c = TestClient(api.app)
+    assert c.post("/auth/login", json={"email": DEMO_EMAIL, "password": "x"}).status_code == 401
+    r = c.post("/auth/login", json={"email": DEMO_EMAIL.upper(), "password": DEMO_PASSWORD})
+    assert r.status_code == 200 and r.json()["demo"] is True
+    tok = r.json()["token"]
+    me = c.get("/auth/me", headers={"Authorization": f"Bearer {tok}"})
+    assert me.json()["user"]["email"] == DEMO_EMAIL
+    assert c.get("/alerts", headers={"Authorization": "Bearer roto.token"}).status_code == 401
+
+
+def test_api_requires_session_when_users_configured(monkeypatch):
+    from fastapi.testclient import TestClient
+    from sentinel import api
+    from sentinel.auth import UserStore, hash_password
+    store = UserStore.from_config([{"email": "jefe@tienda.com", "name": "Jefe", "role": "admin",
+                                    "password_hash": hash_password("clave-segura-123", iterations=1000)}])
+    monkeypatch.setattr(api.state, "users", store)
+    c = TestClient(api.app)
+    assert c.get("/alerts").status_code == 401
+    r = c.post("/auth/login", json={"email": "jefe@tienda.com", "password": "clave-segura-123"})
+    assert r.status_code == 200 and r.json()["user"]["role"] == "admin"
+    ok = c.get("/alerts", headers={"Authorization": f"Bearer {r.json()['token']}"})
+    assert ok.status_code == 200

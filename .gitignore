@@ -6,3 +6,9 @@ __pycache__/
 config/sentinel.yaml
 *.mp4
 *.pt
+
+# App Flutter
+app/.dart_tool/
+app/build/
+app/.flutter-plugins*
+app/pubspec.lock

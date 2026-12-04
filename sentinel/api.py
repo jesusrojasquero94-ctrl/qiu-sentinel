@@ -12,11 +12,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import __version__, simulate
 from .alerts import AlertBus, log_sink, webhook_sink
+from .auth import UserStore
 from .config import SentinelConfig, load
 from .metrics import OpsMetrics
 from .models import POSEvent, ReviewStatus
@@ -39,6 +41,7 @@ class State:
         self.metrics = OpsMetrics()
         self.engine = RuleEngine(self.cfg.zones_by_camera, self.cfg.rules, self.cfg.store_id)
         self.workers = []
+        self.users = UserStore.from_config(self.cfg.users)
 
 
 state = State()
@@ -57,9 +60,31 @@ app = FastAPI(title="QIU Sentinel API", version=__version__, lifespan=lifespan,
                           "Desarrollado por Qiu Agency by Qiu Capital Group, C.A. (RIF J-50880192-0).")
 
 
-def auth(x_api_key: str = Header(default="")) -> None:
-    if API_KEY and not secrets.compare_digest(x_api_key, API_KEY):
-        raise HTTPException(401, "X-API-Key inválida")
+_cors = [o.strip() for o in os.environ.get("SENTINEL_CORS_ORIGINS", "*").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=_cors, allow_methods=["*"],
+                   allow_headers=["Authorization", "Content-Type", "X-API-Key"])
+
+
+def auth(x_api_key: str = Header(default=""), authorization: str = Header(default="")) -> dict | None:
+    """Acepta la sesión de la app (Bearer) o la clave de integración (X-API-Key).
+
+    Abierto solo en modo demo local: sin SENTINEL_API_KEY y sin usuarios configurados.
+    """
+    if authorization.lower().startswith("bearer "):
+        claims = state.users.verify(authorization[7:].strip())
+        if claims:
+            return claims
+        raise HTTPException(401, "Sesión vencida o inválida. Inicia sesión de nuevo.")
+    if API_KEY and secrets.compare_digest(x_api_key, API_KEY):
+        return None
+    if not API_KEY and state.users.demo:
+        return None
+    raise HTTPException(401, "Credenciales requeridas")
+
+
+class LoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
 
 
 class POSIn(BaseModel):
@@ -105,8 +130,32 @@ def dashboard():
 
 @app.get("/health")
 def health():
-    return {"ok": True, "version": __version__, "store": state.cfg.store_id,
+    return {"ok": True, "version": __version__, "store": state.cfg.store_id, "store_name": state.cfg.store_name,
+            "demo": state.users.demo,
             "cameras": [w.cam.id for w in state.workers if w.is_alive()]}
+
+
+@app.post("/auth/login")
+def login(body: LoginIn):
+    email = body.email.strip().lower()
+    wait = state.users.locked_for(email)
+    if wait:
+        raise HTTPException(429, f"Demasiados intentos. Espera {wait} s e inténtalo de nuevo.")
+    user = state.users.authenticate(email, body.password)
+    if not user:
+        raise HTTPException(401, "Correo o contraseña incorrectos.")
+    token, exp = state.users.issue(user)
+    return {"token": token, "expires_at": exp, "user": user.public(),
+            "store": {"id": state.cfg.store_id, "name": state.cfg.store_name, "currency": state.cfg.currency},
+            "demo": state.users.demo}
+
+
+@app.get("/auth/me")
+def me(claims: dict | None = Depends(auth)):
+    if not claims:
+        raise HTTPException(401, "Esta ruta requiere una sesión de usuario.")
+    return {"user": {k: claims[k] for k in ("email", "name", "role")}, "expires_at": claims["exp"],
+            "store": {"id": state.cfg.store_id, "name": state.cfg.store_name, "currency": state.cfg.currency}}
 
 
 @app.get("/alerts", dependencies=[Depends(auth)])

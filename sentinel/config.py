@@ -45,6 +45,7 @@ class SentinelConfig:
     webhook_url: str | None = None
     webhook_token: str | None = None
     watchlist_enabled: bool = False
+    users: list[dict] = field(default_factory=list)
 
     @property
     def zones_by_camera(self) -> dict[str, list[Zone]]:
@@ -75,4 +76,5 @@ def load(path: str | Path) -> SentinelConfig:
         webhook_url=alerts.get("webhook_url") or None,
         webhook_token=alerts.get("webhook_token") or None,
         watchlist_enabled=bool(raw.get("watchlist", {}).get("enabled", False)),
+        users=raw.get("users") or [],
     )

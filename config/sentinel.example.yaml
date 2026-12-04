@@ -28,6 +28,15 @@ alerts:
 watchlist:
   enabled: false               # módulo de reincidentes: apagado por defecto (ver guides/privacidad.md)
 
+# Usuarios de la app Qiu Sentinel (login). Sin usuarios = modo demo (demo@qiuagency.com / Sentinel2026).
+# Crear el hash de cada contraseña con:  python -m sentinel.auth hash
+# Roles: operador (revisa alertas), supervisor, admin.
+users:
+  - email: supervisor@tienda.com
+    name: "Supervisor de prevención"
+    role: supervisor
+    password_hash: ${SENTINEL_SUPERVISOR_HASH}
+
 cameras:
   - id: cam-autopago
     # Hikvision: /Streaming/Channels/102 (substream) · Dahua: /cam/realmonitor?channel=1&subtype=1
