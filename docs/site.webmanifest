@@ -1,0 +1,16 @@
+{
+  "name": "Qiu Sentinel",
+  "short_name": "Sentinel",
+  "description": "Prevención de pérdidas con visión artificial sobre las cámaras que ya tienes.",
+  "lang": "es-VE",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1a2b",
+  "theme_color": "#163049",
+  "icons": [
+    { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
