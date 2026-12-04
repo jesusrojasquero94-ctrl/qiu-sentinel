@@ -12,3 +12,6 @@ app/.dart_tool/
 app/build/
 app/.flutter-plugins*
 app/pubspec.lock
+
+# Videos públicos de la landing
+!docs/assets/video/*.mp4
